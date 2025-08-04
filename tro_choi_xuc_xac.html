@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trò Chơi Xúc Xắc</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f0f4f8;
+        }
+        .dice {
+            width: 100px;
+            height: 100px;
+            border-radius: 1rem;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            grid-template-rows: repeat(3, 1fr);
+            gap: 5px;
+            padding: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        .dot {
+            width: 18px;
+            height: 18px;
+            background-color: white;
+            border-radius: 50%;
+            place-self: center;
+        }
+    </style>
+</head>
+<body>
+    <div class="flex flex-col items-center justify-center min-h-screen p-4">
+        <h1 class="text-4xl font-bold text-gray-800 mb-8">Trò Chơi Gieo Xúc Xắc</h1>
+        
+        <!-- Selection Page -->
+        <div id="selection-page" class="w-full max-w-lg bg-white rounded-xl shadow-lg p-8 text-center flex flex-col items-center justify-center">
+            <h2 class="text-2xl font-bold text-gray-800 mb-6">Chọn số con xúc xắc để chơi</h2>
+            <div class="flex gap-6">
+                <button id="select-one-dice-btn" class="px-8 py-4 bg-indigo-500 text-white font-bold text-lg rounded-lg shadow-md hover:bg-indigo-600 transition-colors">
+                    1 Con Xúc Xắc
+                </button>
+                <button id="select-two-dice-btn" class="px-8 py-4 bg-indigo-600 text-white font-bold text-lg rounded-lg shadow-md hover:bg-indigo-700 transition-colors">
+                    2 Con Xúc Xắc
+                </button>
+            </div>
+        </div>
+
+        <!-- Game Page (Initially hidden) -->
+        <div id="game-page" class="hidden flex flex-col lg:flex-row items-start lg:items-center justify-center w-full max-w-5xl gap-8">
+            <!-- Game Section -->
+            <div class="flex-1 w-full lg:w-auto bg-white rounded-xl shadow-lg p-6 flex flex-col items-center">
+                <div id="dice-container" class="flex gap-8 mb-8 items-center justify-center min-h-[120px]">
+                    <!-- Dice will be rendered here by JavaScript -->
+                </div>
+
+                <div class="flex gap-4 mb-4">
+                    <button id="roll-btn" class="px-8 py-4 bg-green-500 text-white font-bold text-lg rounded-lg shadow-md hover:bg-green-600 transition-colors">
+                        Gieo Xúc Xắc
+                    </button>
+                    <button id="reset-btn" class="px-8 py-4 bg-red-500 text-white font-bold text-lg rounded-lg shadow-md hover:bg-red-600 transition-colors">
+                        Đặt Lại
+                    </button>
+                </div>
+                
+                <button id="back-btn" class="px-6 py-2 bg-gray-300 text-gray-800 font-semibold rounded-lg shadow-md hover:bg-gray-400 transition-colors">
+                    Quay lại
+                </button>
+
+                <p class="mt-4 text-gray-600 font-semibold">Tổng số lần gieo: <span id="roll-count">0</span></p>
+            </div>
+
+            <!-- Stats Table -->
+            <div class="flex-1 w-full lg:w-auto bg-white rounded-xl shadow-lg p-6">
+                <h2 class="text-2xl font-bold text-gray-800 mb-4 text-center">Thống Kê Kết Quả</h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Tổng
+                                </th>
+                                <th scope="col" class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                                    Số Lần Xuất Hiện
+                                </th>
+                            </tr>
+                        </thead>
+                        <tbody id="stats-table-body" class="bg-white divide-y divide-gray-200">
+                            <!-- Stats will be rendered here by JavaScript -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Lấy các phần tử DOM cần thiết
+        const selectionPage = document.getElementById('selection-page');
+        const gamePage = document.getElementById('game-page');
+        const selectOneDiceBtn = document.getElementById('select-one-dice-btn');
+        const selectTwoDiceBtn = document.getElementById('select-two-dice-btn');
+        const diceContainer = document.getElementById('dice-container');
+        const rollBtn = document.getElementById('roll-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const backBtn = document.getElementById('back-btn');
+        const rollCountSpan = document.getElementById('roll-count');
+        const statsTableBody = document.getElementById('stats-table-body');
+
+        // Trạng thái trò chơi
+        let numberOfDice = 2;
+        let rollCount = 0;
+        let stats = {}; // Lưu trữ số lần xuất hiện của mỗi tổng
+
+        // Chuyển đổi giữa các trang
+        function showPage(pageName) {
+            selectionPage.classList.add('hidden');
+            gamePage.classList.add('hidden');
+            if (pageName === 'selection') {
+                selectionPage.classList.remove('hidden');
+            } else if (pageName === 'game') {
+                gamePage.classList.remove('hidden');
+            }
+        }
+
+        // Khởi tạo trạng thái ban đầu của trò chơi
+        function initializeGame() {
+            // Đặt lại các biến trạng thái
+            rollCount = 0;
+            stats = {};
+            // Cập nhật giao diện
+            updateDiceDisplay();
+            updateStatsTable();
+            rollCountSpan.textContent = rollCount;
+        }
+
+        // Tạo giao diện cho con xúc xắc dựa trên số nút
+        function createDiceElement(number, colorClass) {
+            const diceDiv = document.createElement('div');
+            diceDiv.className = `dice ${colorClass}`;
+
+            const dotPositions = {
+                1: [5],
+                2: [1, 9],
+                3: [1, 5, 9],
+                4: [1, 3, 7, 9],
+                5: [1, 3, 5, 7, 9],
+                6: [1, 2, 3, 7, 8, 9]
+            };
+
+            // Tạo 9 ô trống cho xúc xắc
+            for (let i = 1; i <= 9; i++) {
+                const dotWrapper = document.createElement('div');
+                dotWrapper.className = 'dot-wrapper'; // Dùng để căn giữa
+                diceDiv.appendChild(dotWrapper);
+            }
+
+            // Đặt các nút tròn vào vị trí chính xác
+            const dots = diceDiv.querySelectorAll('.dot-wrapper');
+            if (dotPositions[number]) {
+                dotPositions[number].forEach(position => {
+                    const dot = document.createElement('div');
+                    dot.className = 'dot';
+                    dots[position - 1].appendChild(dot);
+                });
+            }
+            return diceDiv;
+        }
+
+        // Cập nhật giao diện xúc xắc dựa trên số lượng xúc xắc
+        function updateDiceDisplay() {
+            diceContainer.innerHTML = '';
+            if (numberOfDice >= 1) {
+                // Tạo một con xúc xắc ban đầu
+                diceContainer.appendChild(createDiceElement(1, 'bg-blue-500'));
+            }
+            if (numberOfDice === 2) {
+                // Tạo con xúc xắc thứ hai
+                diceContainer.appendChild(createDiceElement(1, 'bg-red-500'));
+            }
+        }
+
+        // Gieo xúc xắc
+        function rollDice() {
+            let sum = 0;
+            diceContainer.innerHTML = '';
+
+            for (let i = 0; i < numberOfDice; i++) {
+                const randomNumber = Math.floor(Math.random() * 6) + 1;
+                sum += randomNumber;
+                
+                const colorClass = i === 0 ? 'bg-blue-500' : 'bg-red-500';
+                diceContainer.appendChild(createDiceElement(randomNumber, colorClass));
+            }
+
+            // Cập nhật số lần gieo
+            rollCount++;
+            rollCountSpan.textContent = rollCount;
+
+            // Cập nhật thống kê
+            stats[sum] = (stats[sum] || 0) + 1;
+            updateStatsTable();
+        }
+
+        // Cập nhật bảng thống kê
+        function updateStatsTable() {
+            statsTableBody.innerHTML = '';
+            // Lấy tất cả các tổng có thể có
+            const minSum = (numberOfDice === 1) ? 1 : 2;
+            const maxSum = (numberOfDice === 1) ? 6 : 12;
+            
+            for (let sum = minSum; sum <= maxSum; sum++) {
+                const row = document.createElement('tr');
+                row.className = 'hover:bg-gray-100 transition-colors';
+                row.innerHTML = `
+                    <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">${sum}</td>
+                    <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">${stats[sum] || 0}</td>
+                `;
+                statsTableBody.appendChild(row);
+            }
+        }
+
+        // Đặt lại trò chơi
+        function resetGame() {
+            initializeGame();
+        }
+
+        // Thêm các trình nghe sự kiện
+        selectOneDiceBtn.addEventListener('click', () => {
+            numberOfDice = 1;
+            showPage('game');
+            initializeGame();
+        });
+
+        selectTwoDiceBtn.addEventListener('click', () => {
+            numberOfDice = 2;
+            showPage('game');
+            initializeGame();
+        });
+
+        rollBtn.addEventListener('click', rollDice);
+        resetBtn.addEventListener('click', resetGame);
+        backBtn.addEventListener('click', () => {
+            showPage('selection');
+        });
+        
+        // Hiển thị trang chọn ban đầu
+        window.onload = () => showPage('selection');
+    </script>
+</body>
+</html>
